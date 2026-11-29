@@ -80,7 +80,7 @@ async function geocode(q){
     for(const f of (j.features||[])){
      const p=f.properties||{},xy=f.geometry?.coordinates;
      if(!xy)continue;
-     if(p.countrycode&&p.countrycode!=='JP'&&p.country!=='Japan'&&p.country!=='日本')continue;
+     if(p.countrycode&&String(p.countrycode).toUpperCase()!=='JP'&&p.country!=='Japan'&&p.country!=='日本')continue;
      const label=[p.name,p.street,p.housenumber,p.district,p.city,p.state].filter(Boolean).join(' ');
      add(Number(xy[1]),Number(xy[0]),label||q);
     }
