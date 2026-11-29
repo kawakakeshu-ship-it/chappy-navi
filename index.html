@@ -16,6 +16,10 @@
 main{max-width:620px;margin:0 auto;padding:18px 0 28px}.top{display:flex;align-items:center;gap:12px;margin:5px 4px 14px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#55d6a0,#168bcb);display:grid;place-items:center;font-size:29px}.top h1{font-size:22px;margin:0}.sub{color:#a9bbce;font-size:12px;margin-top:4px}
 .panel{background:#142238;border:1px solid #30445f;border-radius:20px;padding:16px;margin-bottom:13px}
 label{display:block;color:#c5d4e5;font-size:13px;margin:9px 0 6px}input{width:100%;padding:14px;border-radius:12px;border:1px solid #435a78;background:#0b1728;color:#fff;font-size:16px}
+.home-tools{margin:8px 0 12px;padding:11px;border:1px solid #30445f;border-radius:13px;background:#101d30}
+.home-tools .grid{margin-top:7px}
+.home-tools button{font-size:13px;padding:11px 7px}
+.home-tools .note{margin-top:7px;padding:0;font-size:10px}
 button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:700;cursor:pointer}.primary{background:#24c28d;color:#05251b;width:100%;margin-top:13px}.secondary{background:#2a3e59;color:#f3f7fc}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}.grid button{width:100%}
 #map{height:52vh;min-height:330px;max-height:560px;border-radius:17px;overflow:hidden;background:#dbe5ec;position:sticky;top:8px;z-index:400;box-shadow:0 8px 24px #0005}
 #status{font-size:14px;line-height:1.55;color:#d5e3f2;min-height:24px;margin:8px 2px}
@@ -31,7 +35,12 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 <body><main>
 <header class="top"><div class="logo">➤</div><div><h1>チャッピーナビ</h1><div class="sub">CHAPPY NAVI · 地図・ルート試作版</div></div></header>
 <section class="panel">
-<label for="origin">出発地</label><input id="origin" value="現在地" placeholder="現在地 / 住所・施設名">
+<label for="origin">出発地</label><input id="origin" value="現在地" placeholder="現在地 / 自宅 / 住所・施設名">
+<div class="home-tools">
+ <input id="homeAddress" type="text" autocomplete="street-address" placeholder="自宅住所を入力（この端末に保存）">
+ <div class="grid"><button class="secondary" id="saveHome" type="button">自宅を保存</button><button class="secondary" id="useHome" type="button">自宅を出発地に設定</button></div>
+ <div class="note">自宅住所はこの端末のブラウザ内に保存し、GitHubには書き込みません。</div>
+</div>
 <label for="destination">目的地</label><input id="destination" placeholder="住所・施設名を入力">
 <button class="primary" id="search">地図でルート検索</button>
 <div class="grid"><button class="secondary" id="locate">現在地を表示</button><button class="secondary" id="google">Googleマップで開く</button></div>
@@ -112,6 +121,30 @@ async function choosePlace(q){
   inputLevel:Number(result.level)
  };
 }
+const HOME_KEY='chappyNaviHomeAddress';
+function loadHomeAddress(){
+ try{
+  const saved=localStorage.getItem(HOME_KEY)||'';
+  $('homeAddress').value=saved;
+  if(saved&&$('origin').value.trim()==='現在地')$('origin').value='自宅';
+ }catch(e){console.warn('Home address storage unavailable:',e);}
+}
+$('saveHome').onclick=()=>{
+ const value=$('homeAddress').value.trim();
+ if(!value){status('自宅住所を入力してください');return;}
+ try{
+  localStorage.setItem(HOME_KEY,value);
+  status('自宅住所をこの端末に保存しました。');
+ }catch(e){status('保存できませんでした。Safariのプライベートブラウズ設定などを確認してください。');}
+};
+$('useHome').onclick=()=>{
+ const value=$('homeAddress').value.trim();
+ if(!value){status('先に自宅住所を入力して「自宅を保存」を押してください。');return;}
+ try{localStorage.setItem(HOME_KEY,value);}catch(e){}
+ $('origin').value='自宅';
+ status('出発地を自宅に設定しました。');
+};
+loadHomeAddress();
 $('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,17);setTimeout(()=>map.invalidateSize(),250);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
 $('search').onclick=async()=>{
  const dest=$('destination').value.trim();
@@ -120,8 +153,13 @@ $('search').onclick=async()=>{
  try{
   status('住所候補を検索しています…');
   let from;
-  if($('origin').value.trim()==='現在地'||!$('origin').value.trim()){from=current||await geo();current=from}
-  else{from=(await choosePlace($('origin').value.trim())).coords}
+  const originText=$('origin').value.trim();
+  if(originText==='現在地'||!originText){from=current||await geo();current=from}
+  else if(originText==='自宅'){
+   const homeAddress=localStorage.getItem(HOME_KEY)||$('homeAddress').value.trim();
+   if(!homeAddress)throw new Error('自宅住所が未登録です。自宅住所を入力して保存してください。');
+   from=(await choosePlace(homeAddress)).coords;
+  }else{from=(await choosePlace(originText)).coords}
   status('目的地の住所を照合しています…');
   const selectedDestination=await choosePlace(dest);
   const to=selectedDestination.coords;
