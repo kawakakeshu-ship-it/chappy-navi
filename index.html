@@ -116,7 +116,7 @@ $('confirmDestPick').onclick=()=>{
  mapPickMode=null;$('pickConfirm').style.display='none';$('pickHelp').style.display='none';
  status('地図上で指定した位置を目的地に設定しました。');
 };
-let meMarker=null, destinationMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='';
+let meMarker=null, destinationMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='', activeRouteCoordinates=[], activeDestination=null, rerouting=false, lastRerouteAt=0;
 const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.88;u.pitch=1.12;speechSynthesis.speak(u)};
 function status(t){$('status').textContent=t}
 function geo(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('この端末では位置情報を利用できません'));navigator.geolocation.getCurrentPosition(p=>resolve([p.coords.latitude,p.coords.longitude]),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})})}
@@ -230,6 +230,8 @@ $('search').onclick=async()=>{
   const data=await res.json();
   if(data.code!=='Ok'||!data.routes?.length)throw new Error('この2地点間のルートが見つかりませんでした。');
   const route=data.routes[0];
+  activeRouteCoordinates=route.geometry.coordinates;
+  activeDestination=to;
   if(routeLine)routeLine.remove();
   routeLine=L.geoJSON(route.geometry,{style:{color:'#168bcb',weight:6,opacity:.9}}).addTo(map);
   if(destinationMarker)destinationMarker.remove();
@@ -266,6 +268,20 @@ function maneuverLabel(m){
  return '道なりに進む';
 }
 function distance(a,b){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function distanceToRouteMeters(point,coordinates){
+ if(!coordinates||coordinates.length<2)return Infinity;
+ const lat0=point[0]*Math.PI/180,cosLat=Math.cos(lat0),R=6371000;
+ const project=xy=>({x:(xy[0]-point[1])*Math.PI/180*R*cosLat,y:(xy[1]-point[0])*Math.PI/180*R});
+ let min=Infinity;
+ for(let i=1;i<coordinates.length;i++){
+  const a=project(coordinates[i-1]),b=project(coordinates[i]);
+  const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+  const t=len2?Math.max(0,Math.min(1,-(a.x*dx+a.y*dy)/len2)):0;
+  const x=a.x+t*dx,y=a.y+t*dy;
+  min=Math.min(min,Math.hypot(x,y));
+ }
+ return min;
+}
 $('start').onclick=()=>{
  if(!routeSteps.length){status('先にルート検索してください');return}
  if(!navigator.geolocation){status('GPSを利用できません');return}
@@ -273,7 +289,43 @@ $('start').onclick=()=>{
  announced.clear();
  let stepIndex=routeSteps.findIndex((s,i)=>i>0&&s.maneuver?.type!=='depart');
  if(stepIndex<0)stepIndex=0;
- let warnedStep=-1,lastVoiceAt=0;
+ let warnedStep=-1,lastVoiceAt=0,offRouteCount=0;
+ async function recalculateRoute(fromPosition){
+  if(rerouting||!activeDestination||Date.now()-lastRerouteAt<12000)return false;
+  rerouting=true;lastRerouteAt=Date.now();
+  $('navMain').textContent='ルートを再検索しています…';
+  $('navSub').textContent='現在地から目的地まで新しいルートを計算中';
+  status('ルートを外れたため、現在地から再検索しています…');
+  say('ルートを外れたみたい。新しい道を探すね。');
+  try{
+   const url='https://router.project-osrm.org/route/v1/driving/'+fromPosition[1]+','+fromPosition[0]+';'+activeDestination[1]+','+activeDestination[0]+'?overview=full&geometries=geojson&steps=true';
+   const res=await fetch(url,{cache:'no-store'});
+   if(!res.ok)throw new Error('ルート検索サービスに接続できません');
+   const data=await res.json();
+   if(data.code!=='Ok'||!data.routes?.length)throw new Error('新しいルートが見つかりません');
+   const route=data.routes[0];
+   activeRouteCoordinates=route.geometry.coordinates;
+   if(routeLine)routeLine.remove();
+   routeLine=L.geoJSON(route.geometry,{style:{color:'#168bcb',weight:6,opacity:.9}}).addTo(map);
+   routeSteps=route.legs.flatMap(l=>l.steps).filter(s=>s.maneuver);
+   stepIndex=routeSteps.findIndex((s,i)=>i>0&&s.maneuver?.type!=='depart');
+   if(stepIndex<0)stepIndex=0;
+   warnedStep=-1;offRouteCount=0;
+   const km=(route.distance/1000).toFixed(1),mins=Math.round(route.duration/60);
+   $('steps').innerHTML=routeSteps.slice(0,12).map((s,i)=>'<div>'+(i+1)+'. '+escapeHtml(s.name||'道路')+'・'+escapeHtml(maneuverLabel(s.maneuver))+'</div>').join('');
+   $('navMain').textContent='新しいルートに更新しました';
+   $('navSub').textContent=km+' km・約'+mins+'分（目安）';
+   status('新しいルートに切り替えました。安全運転で進んでね。');
+   say('新しいルートに切り替えたよ。');
+   return true;
+  }catch(e){
+   $('navMain').textContent='再検索できませんでした';
+   $('navSub').textContent='通信状態を確認して、しばらく進んでから再試行します';
+   status('ルートの再検索に失敗しました：'+e.message);
+   say('新しいルートを探せなかったよ。安全な場所で確認してね。');
+   return false;
+  }finally{rerouting=false;}
+ }
  $('navBanner').style.display='block';
  $('navMain').textContent='GPS位置を確認しています…';
  $('navSub').textContent='安全な場所で案内を開始してください';
@@ -285,6 +337,14 @@ $('start').onclick=()=>{
   current=pos;
   if(meMarker)meMarker.setLatLng(pos);else meMarker=L.marker(pos).addTo(map).bindPopup('現在地');
   map.panTo(pos,{animate:true,duration:.4});
+  if(rerouting)return;
+  const offDistance=distanceToRouteMeters(pos,activeRouteCoordinates);
+  if(offDistance>65){
+   offRouteCount++;
+   $('navMain').textContent='ルートから '+Math.round(offDistance)+' m 離れています';
+   $('navSub').textContent='現在地を確認中… ルートを自動で再検索します';
+   if(offRouteCount>=2&&Date.now()-lastRerouteAt>12000){recalculateRoute(pos);return;}
+  }else{offRouteCount=0;}
   if(stepIndex>=routeSteps.length){
    $('navMain').textContent='目的地に到着しました';
    $('navSub').textContent='お疲れさま！安全な場所に停車してね';
