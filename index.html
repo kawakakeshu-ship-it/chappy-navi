@@ -145,6 +145,7 @@ async function searchNamedPlace(q){
  // 公式店舗情報で確認できる代表的な施設名は、住所に変換してから通常の住所検索へ渡す
  const knownPlaces=[
   {keys:['スーパービバホーム岩槻','スーパービバホーム岩槻店','ビバホーム岩槻'],address:'埼玉県さいたま市岩槻区府内3丁目7番1号',label:'スーパービバホーム岩槻店'},
+  {keys:['日本郵船博物館','日本郵船歴史博物館','NYK MARITIME MUSEUM'],address:'神奈川県横浜市中区海岸通3丁目9番4号',coords:[35.45036,139.63942],label:'日本郵船博物館（横浜市中区海岸通）'},
   {keys:['岡崎巧芸','株式会社岡崎巧芸'],address:'埼玉県さいたま市岩槻区大字釣上新田1083-1',coords:[35.89354285,139.74263],label:'株式会社岡崎巧芸'}
  ];
  const compact=s=>String(s||'').normalize('NFKC').replace(/[\\s　・]/g,'').toLowerCase();
@@ -196,6 +197,12 @@ async function searchNamedPlace(q){
  return {coords:[Number(xy[1]),Number(xy[0])],label:label||q,source:'Photon施設名検索',approximate:false,numberMatch:false};
 }
 async function choosePlace(q){
+ // 施設名だけの入力は、住所正規化より先に施設名検索へ回す（名称を住所として誤判定するのを防ぐ）
+ const looksLikeAddress=/都|道|府|県|市|区|町|村|丁目|番地|番|号|\\d/.test(q);
+ if(!looksLikeAddress){
+  const named=await searchNamedPlace(q).catch(err=>{console.warn('Place-name lookup failed:',err);return null;});
+  if(named)return named;
+ }
  status('日本の住所データベースで番地の座標を確認しています…');
  let result;
  try{
