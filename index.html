@@ -104,15 +104,53 @@ async function geocode(q){
  if(!found.length)throw new Error('住所が見つかりません。住所を少し短くするか、地名・施設名で検索してください。');
  return found;
 }
+async function geoloniaLookup(q){
+ if(typeof window.getLatLng!=='function'){
+  await new Promise((resolve,reject)=>{
+   const s=document.createElement('script');
+   s.src='https://cdn.geolonia.com/community-geocoder.js';
+   s.onload=resolve;
+   s.onerror=()=>reject(new Error('Geolonia住所検索ライブラリを読み込めません'));
+   document.head.appendChild(s);
+  });
+ }
+ return await new Promise((resolve,reject)=>{
+  let settled=false;
+  const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('住所検索がタイムアウトしました'));}},10000);
+  try{
+   window.getLatLng(q,result=>{
+    if(settled)return;settled=true;clearTimeout(timer);
+    if(result&&Number.isFinite(Number(result.lat))&&Number.isFinite(Number(result.lng))){
+     resolve({lat:Number(result.lat),lon:Number(result.lng),label:[result.pref,result.city,result.town,result.addr].filter(Boolean).join(' '),level:Number(result.level)||0,source:'Geolonia'});
+    }else reject(new Error('住所の座標を取得できませんでした'));
+   },err=>{if(settled)return;settled=true;clearTimeout(timer);reject(err||new Error('住所を判別できませんでした'));});
+  }catch(e){clearTimeout(timer);settled=true;reject(e);}
+ });
+}
 async function choosePlace(q){
- const places=await geocode(q);
- if(places.length===1)return [places[0].lat,places[0].lon];
- const labels=places.slice(0,8).map((p,i)=>(i+1)+'. '+p.label).join('\n');
+ let places=[];
+ try{places=await geocode(q);}catch(e){console.warn('OSM geocoding failed:',e);}
+ if(!places.length){
+  status('日本住所データベースでも検索しています…');
+  try{
+   const g=await geoloniaLookup(q);
+   if(g.level>=2)places=[{...g,approximate:g.level<4}];
+  }catch(e){console.warn('Geolonia geocoding failed:',e);}
+ }
+ if(!places.length)throw new Error('住所が見つかりません。都道府県・市区町村を付けて検索してください。');
+ if(places.length===1){
+  const p=places[0];
+  if(p.approximate)status('町丁目の代表地点を取得しました。番地の正確な位置ではない場合があります。');
+  return [p.lat,p.lon];
+ }
+ const labels=places.slice(0,8).map((p,i)=>(i+1)+'. '+p.label+(p.approximate?'（町丁目の代表地点）':'')).join('\n');
  const answer=prompt('候補が複数見つかりました。番号を選んでください。\n'+labels,'1');
  if(answer===null)throw new Error('検索をキャンセルしました');
  const n=Number(answer);
  if(!Number.isInteger(n)||n<1||n>Math.min(places.length,8))throw new Error('候補番号が正しくありません');
- return [places[n-1].lat,places[n-1].lon];
+ const p=places[n-1];
+ if(p.approximate)status('町丁目の代表地点を使用します。番地の正確な位置ではない場合があります。');
+ return [p.lat,p.lon];
 }
 $('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,17);setTimeout(()=>map.invalidateSize(),250);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
 $('search').onclick=async()=>{
