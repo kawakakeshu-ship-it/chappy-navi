@@ -3,57 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827">
+<meta name="theme-color" content="#10243a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="チャッピーナビ">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <title>チャッピーナビ</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#f7fafc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;padding:22px;min-height:100vh}
-main{max-width:480px;margin:24px auto;background:#111c2e;border:1px solid #2b3b55;border-radius:25px;padding:24px;box-shadow:0 16px 48px #0006}
-header{display:flex;gap:13px;align-items:center}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#22c58b,#087eaa);display:grid;place-items:center;font-size:27px}
-h1{font-size:22px;margin:0}.sub{color:#9fb0c7;font-size:13px;margin:5px 0 22px}
-label{display:block;margin:17px 0 7px;color:#c2d0e3;font-size:14px}
-input{width:100%;padding:15px;border-radius:13px;border:1px solid #3a4c68;background:#0b1423;color:white;font-size:16px}
-button,.link{display:block;width:100%;padding:16px;border:0;border-radius:14px;font-weight:700;font-size:16px;text-align:center;text-decoration:none;cursor:pointer}
-.primary{background:#20bd89;color:#06251c;margin-top:22px}.secondary{background:#26364d;color:#edf5ff;margin-top:11px}
-#result{display:none;margin-top:15px;padding:13px;border-radius:12px;background:#0b1423;line-height:1.6}
-#maplink{background:#e8f1ff;color:#10223a;margin-top:10px}
-small{display:block;color:#94a8c2;line-height:1.65;margin-top:19px}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1422;color:#f4f8fc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);min-height:100vh}
+main{max-width:620px;margin:0 auto;padding:18px 0 28px}.top{display:flex;align-items:center;gap:12px;margin:5px 4px 14px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#55d6a0,#168bcb);display:grid;place-items:center;font-size:29px}.top h1{font-size:22px;margin:0}.sub{color:#a9bbce;font-size:12px;margin-top:4px}
+.panel{background:#142238;border:1px solid #30445f;border-radius:20px;padding:16px;margin-bottom:13px}
+label{display:block;color:#c5d4e5;font-size:13px;margin:9px 0 6px}input{width:100%;padding:14px;border-radius:12px;border:1px solid #435a78;background:#0b1728;color:#fff;font-size:16px}
+button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:700;cursor:pointer}.primary{background:#24c28d;color:#05251b;width:100%;margin-top:13px}.secondary{background:#2a3e59;color:#f3f7fc}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}.grid button{width:100%}
+#map{height:40vh;min-height:260px;max-height:430px;border-radius:17px;overflow:hidden;background:#dbe5ec}
+#status{font-size:14px;line-height:1.55;color:#d5e3f2;min-height:24px;margin:8px 2px}
+#steps{font-size:13px;color:#b7c9dc;line-height:1.7;margin-top:8px;max-height:125px;overflow:auto}
+.note{font-size:11px;color:#9db0c6;line-height:1.6;padding:0 5px}
+.leaflet-container{font:14px -apple-system,BlinkMacSystemFont,sans-serif}
 </style>
 </head>
-<body>
-<main>
-<header><div class="logo">➤</div><div><h1>チャッピーナビ</h1><div class="sub">CHAPPY NAVI · 試作版</div></div></header>
-<p class="sub">出発地と目的地を入力して、車のルートを検索しよう。</p>
+<body><main>
+<header class="top"><div class="logo">➤</div><div><h1>チャッピーナビ</h1><div class="sub">CHAPPY NAVI · 地図・ルート試作版</div></div></header>
+<section class="panel">
 <label for="origin">出発地</label><input id="origin" value="現在地" placeholder="現在地 / 住所・施設名">
 <label for="destination">目的地</label><input id="destination" placeholder="住所・施設名を入力">
-<button class="primary" id="route">ルート検索</button>
-<a class="link" id="maplink" href="https://www.google.com/maps" target="_blank" rel="noopener" style="display:none">Googleマップを開く</a>
-<button class="secondary" id="voice">チャッピー音声を試す</button>
-<div id="result" aria-live="polite">目的地を入力してください。</div>
-<small>この試作版はGoogleマップで車のルートを検索します。音声ボタンはiPhoneの日本語音声読み上げを使います。実際のナビ・道路状況はGoogleマップで確認し、運転中は画面を操作しないでください。</small>
+<button class="primary" id="search">地図でルート検索</button>
+<div class="grid"><button class="secondary" id="locate">現在地を表示</button><button class="secondary" id="google">Googleマップで開く</button></div>
+</section>
+<div id="map" aria-label="地図"></div>
+<section class="panel" style="margin-top:13px">
+<div id="status" aria-live="polite">目的地を入力して「地図でルート検索」を押してください。</div>
+<div class="grid"><button class="secondary" id="start" disabled>音声案内を試す</button><button class="secondary" id="stop" disabled>案内を停止</button></div>
+<div id="steps"></div>
+</section>
+<p class="note">地図：OpenStreetMap ／ 検索・経路：公開デモサービスを利用しています。交通渋滞・通行止め・車高制限などは反映されません。音声案内は試作機能で、位置ずれや案内の遅れが起こる場合があります。iPhoneの画面ロック中・バックグラウンドではGPSや音声が停止することがあります。実際の運転ではGoogleマップ等のナビを優先し、運転中は画面を操作しないでください。</p>
 </main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const $=id=>document.getElementById(id), result=$('result'), maplink=$('maplink');
-$('route').addEventListener('click',()=>{
- const origin=$('origin').value.trim(), destination=$('destination').value.trim();
- result.style.display='block';
- if(!destination){result.textContent='目的地を入力してください。';maplink.style.display='none';$('destination').focus();return;}
- const p=new URLSearchParams({api:'1',destination,travelmode:'driving'});
- if(origin && origin!=='現在地')p.set('origin',origin);
- maplink.href='https://www.google.com/maps/dir/?'+p.toString();
- maplink.style.display='block';
- result.textContent='ルートを準備しました。下の「Googleマップを開く」をタップしてください。';
-});
-$('voice').addEventListener('click',()=>{
- const msg='チャッピーナビです。目的地を確認して、安全運転で出発しましょう。';
- if(!window.speechSynthesis){result.style.display='block';result.textContent='このブラウザでは音声読み上げを利用できません。';return;}
- speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(msg);u.lang='ja-JP';u.rate=.92;speechSynthesis.speak(u);
- result.style.display='block';result.textContent='チャッピー音声を再生しています。';
-});
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script>
-</body></html>
+const $=id=>document.getElementById(id);
+const map=L.map('map').setView([35.906,139.623],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+let meMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='';
+const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.95;speechSynthesis.speak(u)};
+function status(t){$('status').textContent=t}
+function geo(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('この端末では位置情報を利用できません'));navigator.geolocation.getCurrentPosition(p=>resolve([p.coords.latitude,p.coords.longitude]),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})})}
+async function geocode(q){const url='https://photon.komoot.io/api/?limit=1&lang=ja&q='+encodeURIComponent(q);const r=await fetch(url);if(!r.ok)throw new Error('場所の検索に失敗しました');const j=await r.json();if(!j.features?.length)throw new Error('場所が見つかりません。住所や施設名を変えてください');const c=j.features[0].geometry.coordinates;return [c[1],c[0]]}
+$('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,16);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
+$('search').onclick=async()=>{const dest=$('destination').value.trim();if(!dest){status('目的地を入力してください');return}try{status('場所とルートを検索しています…');let from;if($('origin').value.trim()==='現在地'||!$('origin').value.trim()){from=current||await geo();current=from}else{from=await geocode($('origin').value.trim())}const to=await geocode(dest);const url='https://router.project-osrm.org/route/v1/driving/'+from[1]+','+from[0]+';'+to[1]+','+to[0]+'?overview=full&geometries=geojson&steps=true';const res=await fetch(url);if(!res.ok)throw new Error('ルートサーバーに接続できません');const data=await res.json();if(data.code!=='Ok'||!data.routes?.length)throw new Error('ルートが見つかりません');const route=data.routes[0];if(routeLine)routeLine.remove();routeLine=L.geoJSON(route.geometry,{style:{color:'#168bcb',weight:6,opacity:.9}}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[24,24]});routeSteps=route.legs.flatMap(l=>l.steps).filter(s=>s.maneuver);announced.clear();const km=(route.distance/1000).toFixed(1),mins=Math.round(route.duration/60);status('ルート候補：'+km+' km ／ 約'+mins+'分（目安）。音声案内は試作です。');$('steps').textContent=routeSteps.slice(0,8).map((s,i)=>(i+1)+'. '+(s.name||'道路')+'・'+(s.maneuver.type==='turn'?(s.maneuver.modifier||'曲がる')+'方向':s.maneuver.type)).join('　');$('start').disabled=false;googleUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';}catch(e){status('検索できませんでした：'+e.message)}};
+$('google').onclick=()=>{if(googleUrl)window.open(googleUrl,'_blank');else{const d=$('destination').value.trim();if(d)window.open('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(d)+'&travelmode=driving','_blank');else status('先に目的地を入力してください')}};
+function distance(a,b){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+$('start').onclick=()=>{if(!routeSteps.length){status('先にルート検索してください');return}if(!navigator.geolocation){status('GPSを利用できません');return}if(watchId!==null)navigator.geolocation.clearWatch(watchId);announced.clear();say('試作音声案内を開始します。安全運転でお願いします。');status('GPS案内を試行中です。位置情報を許可してください。');watchId=navigator.geolocation.watchPosition(p=>{const pos=[p.coords.latitude,p.coords.longitude];current=pos;if(meMarker)meMarker.setLatLng(pos);else meMarker=L.marker(pos).addTo(map).bindPopup('現在地');let nearest=-1,best=Infinity;routeSteps.forEach((s,i)=>{const c=s.maneuver.location;const d=distance(pos,[c[1],c[0]]);if(d<best){best=d;nearest=i}});if(nearest>=0&&best<180&&!announced.has(nearest)){announced.add(nearest);const s=routeSteps[nearest],m=s.maneuver;let dir=m.type==='turn'?(m.modifier==='left'?'左':m.modifier==='right'?'右':m.modifier==='slight left'?'やや左':m.modifier==='slight right'?'やや右':'')+'方向です':m.type==='roundabout'?'ラウンドアバウトです':m.type==='arrive'?'目的地に到着しました':'この先を進んでください';say((s.name||'道路')+'、'+dir);status('音声案内：'+(s.name||'道路')+'、'+dir)}},e=>status('GPSエラー：'+e.message),{enableHighAccuracy:true,maximumAge:2000,timeout:15000});$('stop').disabled=false};
+$('stop').onclick=()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;speechSynthesis?.cancel();$('stop').disabled=true;status('音声案内を停止しました')};
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
