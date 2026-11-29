@@ -76,10 +76,9 @@ window.addEventListener('pageshow',()=>keepScreenAwake());
 document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
 const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
-L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
  maxZoom:19,
- subdomains:'abc',
- attribution:'© OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team'
+ attribution:'© OpenStreetMap contributors'
 }).addTo(map);
 const HOME_COORDS_KEY='chappyNaviHomeCoords';
 let mapPickMode=null,pendingMapCoords=null,pickMarker=null,manualDestination=null;
