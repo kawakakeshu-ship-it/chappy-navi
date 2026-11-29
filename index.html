@@ -88,6 +88,7 @@ map.on('click',e=>{
  $('pickConfirm').style.display='grid';
  $('pickHelp').textContent='ピンの位置を確認してください。必要ならピンをドラッグして微調整できます。';
  status('地図上の位置を選択しました。ピンを確認して確定してください。');
+ setTimeout(()=> $('pickConfirm').scrollIntoView({behavior:'smooth',block:'center'}),180);
 });
 function beginMapPick(mode){
  mapPickMode=mode;
@@ -180,7 +181,8 @@ $('saveHome').onclick=()=>{
  if(!value){status('自宅住所を入力してください');return;}
  try{
   localStorage.setItem(HOME_KEY,value);
-  status('自宅住所をこの端末に保存しました。');
+  localStorage.removeItem(HOME_COORDS_KEY);
+  status('自宅住所をこの端末に保存しました。住所を変更したため、以前の地図ピンは解除しました。');
  }catch(e){status('保存できませんでした。Safariのプライベートブラウズ設定などを確認してください。');}
 };
 $('useHome').onclick=()=>{
@@ -243,7 +245,7 @@ $('search').onclick=async()=>{
   $('navMain').textContent='ルート検索完了';
   $('navSub').textContent=km+' km・約'+mins+'分（目安） ／ '+selectedDestination.label;
   $('start').disabled=false;
-  googleUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';
+  googleUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(manualDestination&&dest==='地図で指定した目的地'?manualDestination.coords.join(','):dest)+'&travelmode=driving';
  }catch(e){status('検索できませんでした：'+e.message)}
  finally{$('search').disabled=false}
 };
