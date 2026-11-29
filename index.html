@@ -135,17 +135,38 @@ async function normalizeJapaneseAddress(q){
  const normalize=await njaNormalizePromise;
  return await normalize(q);
 }
+async function searchNamedPlace(q){
+ const url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&lang=ja&limit=5&lat=35.906&lon=139.623';
+ const res=await fetch(url,{headers:{'Accept':'application/json'},cache:'no-store'});
+ if(!res.ok)throw new Error('施設名検索サービスに接続できません');
+ const data=await res.json();
+ const features=(data.features||[]).filter(f=>Array.isArray(f.geometry?.coordinates)&&f.geometry.coordinates.length>=2);
+ if(!features.length)return null;
+ const norm=s=>String(s||'').replace(/[\\s　・]/g,'').toLowerCase();
+ const wanted=norm(q);
+ features.sort((a,b)=>{
+  const an=norm(a.properties?.name),bn=norm(b.properties?.name);
+  return (bn===wanted?2:bn.includes(wanted)?1:0)-(an===wanted?2:an.includes(wanted)?1:0);
+ });
+ const f=features[0],p=f.properties||{},xy=f.geometry.coordinates;
+ const label=[p.name,p.street,p.housenumber,p.city,p.state].filter(Boolean).join(' ');
+ return {coords:[Number(xy[1]),Number(xy[0])],label:label||q,source:'Photon施設名検索',approximate:false,numberMatch:false};
+}
 async function choosePlace(q){
  status('日本の住所データベースで番地の座標を確認しています…');
  let result;
  try{
   result=await normalizeJapaneseAddress(q);
  }catch(e){
-  console.error('Japanese address normalization failed:',e);
-  throw new Error('住所データを取得できませんでした。通信状態を確認して再試行してください。');
+  console.warn('Japanese address lookup failed; trying place-name search:',e);
+  const named=await searchNamedPlace(q).catch(err=>{console.warn('Photon search failed:',err);return null;});
+  if(named)return named;
+  throw new Error('住所・施設名を特定できませんでした。名称を短くするか、住所を入力してください。');
  }
  if(!result||!result.point){
-  throw new Error('住所を特定できませんでした。都道府県から番地まで入力し直してください。');
+  const named=await searchNamedPlace(q).catch(err=>{console.warn('Photon search failed:',err);return null;});
+  if(named)return named;
+  throw new Error('住所・施設名を特定できませんでした。都道府県や市区町村を付けて入力してください。');
  }
  const p=result.point;
  const label=[result.pref,result.city,result.town,result.addr].filter(Boolean).join('');
@@ -154,6 +175,8 @@ async function choosePlace(q){
  }
  // point.level 8だけを番地・街区レベルの位置として採用する
  if(Number(p.level)!==8){
+  const named=await searchNamedPlace(q).catch(err=>{console.warn('Photon search failed:',err);return null;});
+  if(named)return named;
   const accuracy=Number(p.level)===3?'町丁目の代表地点':Number(p.level)===2?'市区町村の代表地点':'番地より粗い代表地点';
   const rough=[Number(p.lat),Number(p.lng)];
   map.setView(rough,18);
