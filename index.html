@@ -74,10 +74,10 @@ async function geocode(q){
    if(r.ok){
     const j=await r.json();
     const features=j.features||[];
-    const f=features.find(x=>x.properties?.country==='Japan')||features.find(x=>x.properties?.countrycode==='JP');
+    const f=features.find(x=>x.properties?.country==='Japan'||x.properties?.country==='日本'||x.properties?.countrycode==='JP')||features[0];
     if(f?.geometry?.coordinates){const c=f.geometry.coordinates;return [Number(c[1]),Number(c[0])];}
    }
-  }catch(e){}
+  }catch(e){console.warn('Photon search failed:',e);}
  }
  for(const term of queries){
   try{
@@ -85,9 +85,9 @@ async function geocode(q){
    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=jp&q='+encodeURIComponent(term),{headers:{'Accept-Language':'ja'},signal:ctl.signal});
    clearTimeout(timer);
    if(r.ok){const a=await r.json();if(a.length)return [Number(a[0].lat),Number(a[0].lon)];}
-  }catch(e){}
+  }catch(e){console.warn('Nominatim search failed:',e);}
  }
- throw new Error('場所を検索できませんでした。施設名だけで見つからない場合は「施設名＋市区町村」または住所で試してください。検索サービスが一時的に混み合っている可能性もあります。');
+ throw new Error('検索サービスから結果を取得できませんでした。通信制限・一時障害の可能性があります。');
 }
 $('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,17);setTimeout(()=>map.invalidateSize(),250);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
 $('search').onclick=async()=>{const dest=$('destination').value.trim();if(!dest){status('目的地を入力してください');return}try{status('場所とルートを検索しています…');let from;if($('origin').value.trim()==='現在地'||!$('origin').value.trim()){from=current||await geo();current=from}else{from=await geocode($('origin').value.trim())}const to=await geocode(dest);const url='https://router.project-osrm.org/route/v1/driving/'+from[1]+','+from[0]+';'+to[1]+','+to[0]+'?overview=full&geometries=geojson&steps=true';const res=await fetch(url);if(!res.ok)throw new Error('ルートサーバーに接続できません');const data=await res.json();if(data.code!=='Ok'||!data.routes?.length)throw new Error('ルートが見つかりません');const route=data.routes[0];if(routeLine)routeLine.remove();routeLine=L.geoJSON(route.geometry,{style:{color:'#168bcb',weight:6,opacity:.9}}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[28,28]});setTimeout(()=>map.invalidateSize(),250);routeSteps=route.legs.flatMap(l=>l.steps).filter(s=>s.maneuver);announced.clear();const km=(route.distance/1000).toFixed(1),mins=Math.round(route.duration/60);status('ルート候補：'+km+' km ／ 約'+mins+'分（目安）。音声案内は試作です。');$('steps').textContent=routeSteps.slice(0,8).map((s,i)=>(i+1)+'. '+(s.name||'道路')+'・'+(s.maneuver.type==='turn'?(s.maneuver.modifier||'曲がる')+'方向':s.maneuver.type)).join('　');$('start').disabled=false;googleUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';}catch(e){status('検索できませんでした：'+e.message)}};
