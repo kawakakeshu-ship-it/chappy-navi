@@ -139,7 +139,8 @@ async function normalizeJapaneseAddress(q){
 async function searchNamedPlace(q){
  // 公式店舗情報で確認できる代表的な施設名は、住所に変換してから通常の住所検索へ渡す
  const knownPlaces=[
-  {keys:['スーパービバホーム岩槻','スーパービバホーム岩槻店','ビバホーム岩槻'],address:'埼玉県さいたま市岩槻区府内3丁目7番1号',label:'スーパービバホーム岩槻店'}
+  {keys:['スーパービバホーム岩槻','スーパービバホーム岩槻店','ビバホーム岩槻'],address:'埼玉県さいたま市岩槻区府内3丁目7番1号',label:'スーパービバホーム岩槻店'},
+  {keys:['岡崎巧芸','株式会社岡崎巧芸'],address:'埼玉県さいたま市岩槻区釣上新田1083-1',label:'株式会社岡崎巧芸'}
  ];
  const compact=s=>String(s||'').normalize('NFKC').replace(/[\\s　・]/g,'').toLowerCase();
  const key=compact(q);
