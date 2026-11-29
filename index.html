@@ -64,19 +64,24 @@ document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
 const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-let meMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='';
+let meMarker=null, destinationMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='';
 const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.88;u.pitch=1.12;speechSynthesis.speak(u)};
 function status(t){$('status').textContent=t}
 function geo(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('この端末では位置情報を利用できません'));navigator.geolocation.getCurrentPosition(p=>resolve([p.coords.latitude,p.coords.longitude]),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})})}
+function normalizeAddress(s){return String(s||'').normalize('NFKC').replace(/[\\s　,，、・]/g,'').replace(/丁目|番地|番|号/g,'-').replace(/--+/g,'-').toLowerCase()}
+function addressNumbers(s){return (String(s||'').normalize('NFKC').match(/\\d+/g)||[])}
 async function geocode(q){
  const found=[];
- const add=(lat,lon,label)=>{if(!Number.isFinite(lat)||!Number.isFinite(lon))return; if(found.some(x=>Math.abs(x.lat-lat)<0.00008&&Math.abs(x.lon-lon)<0.00008))return;found.push({lat,lon,label});};
+ const add=(lat,lon,label,source,level=null)=>{
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+  if(found.some(x=>Math.abs(x.lat-lat)<0.00008&&Math.abs(x.lon-lon)<0.00008))return;
+  found.push({lat,lon,label,source,level});
+ };
  const timeoutFetch=async(url,options={})=>{
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
   try{return await fetch(url,{...options,signal:ctl.signal,cache:'no-store'});}
   finally{clearTimeout(timer);}
  };
- // Photonで複数候補を取得
  for(const term of [q,q+' 日本']){
   try{
    const r=await timeoutFetch('https://photon.komoot.io/api/?limit=10&lang=ja&q='+encodeURIComponent(term));
@@ -86,27 +91,25 @@ async function geocode(q){
      const p=f.properties||{},xy=f.geometry?.coordinates;
      if(!xy)continue;
      if(p.countrycode&&String(p.countrycode).toUpperCase()!=='JP'&&p.country!=='Japan'&&p.country!=='日本')continue;
-     const label=[p.name,p.street,p.housenumber,p.district,p.city,p.state].filter(Boolean).join(' ');
-     add(Number(xy[1]),Number(xy[0]),label||q);
+     const label=[p.postcode,p.state,p.county,p.city,p.district,p.locality,p.street,p.housenumber,p.name].filter(Boolean).join(' ');
+     add(Number(xy[1]),Number(xy[0]),label||q,'OpenStreetMap');
     }
    }
   }catch(e){console.warn('Photon:',e);}
   if(found.length)break;
  }
- // Photonで見つからない場合はNominatimを予備検索
  if(!found.length){
   for(const term of [q,q+' 日本']){
    try{
     const r=await timeoutFetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=jp&q='+encodeURIComponent(term),{headers:{'Accept-Language':'ja'}});
     if(r.ok){
      const arr=await r.json();
-     for(const x of arr)add(Number(x.lat),Number(x.lon),x.display_name||q);
+     for(const x of arr)add(Number(x.lat),Number(x.lon),x.display_name||q,'OpenStreetMap');
     }
    }catch(e){console.warn('Nominatim:',e);}
    if(found.length)break;
   }
  }
- if(!found.length)throw new Error('住所が見つかりません。住所を少し短くするか、地名・施設名で検索してください。');
  return found;
 }
 async function geoloniaLookup(q){
@@ -126,36 +129,47 @@ async function geoloniaLookup(q){
    window.getLatLng(q,result=>{
     if(settled)return;settled=true;clearTimeout(timer);
     if(result&&Number.isFinite(Number(result.lat))&&Number.isFinite(Number(result.lng))){
-     resolve({lat:Number(result.lat),lon:Number(result.lng),label:[result.pref,result.city,result.town,result.addr].filter(Boolean).join(' '),level:Number(result.level)||0,source:'Geolonia'});
+     const label=[result.pref,result.city,result.town,result.addr].filter(Boolean).join(' ');
+     resolve({lat:Number(result.lat),lon:Number(result.lng),label:label||q,level:Number(result.level)||0,source:'Geolonia'});
     }else reject(new Error('住所の座標を取得できませんでした'));
    },err=>{if(settled)return;settled=true;clearTimeout(timer);reject(err||new Error('住所を判別できませんでした'));});
   }catch(e){clearTimeout(timer);settled=true;reject(e);}
  });
 }
 async function choosePlace(q){
- let places=[];
- try{places=await geocode(q);}catch(e){console.warn('OSM geocoding failed:',e);}
- if(!places.length){
-  status('日本住所データベースでも検索しています…');
-  try{
-   const g=await geoloniaLookup(q);
-   if(g.level>=2)places=[{...g,approximate:g.level<4}];
-  }catch(e){console.warn('Geolonia geocoding failed:',e);}
- }
- if(!places.length)throw new Error('住所が見つかりません。都道府県・市区町村を付けて検索してください。');
- if(places.length===1){
-  const p=places[0];
-  if(p.approximate)status('町丁目の代表地点を取得しました。番地の正確な位置ではない場合があります。');
-  return [p.lat,p.lon];
- }
- const labels=places.slice(0,8).map((p,i)=>(i+1)+'. '+p.label+(p.approximate?'（町丁目の代表地点）':'')).join('\n');
- const answer=prompt('候補が複数見つかりました。番号を選んでください。\n'+labels,'1');
- if(answer===null)throw new Error('検索をキャンセルしました');
+ status('住所候補を複数の検索元で照合しています…');
+ const places=await geocode(q);
+ try{
+  const g=await geoloniaLookup(q);
+  if(g.level>=2){
+   g.approximate=g.level<4;
+   if(!places.some(p=>Math.abs(p.lat-g.lat)<0.00008&&Math.abs(p.lon-g.lon)<0.00008))places.unshift(g);
+   else{
+    const i=places.findIndex(p=>Math.abs(p.lat-g.lat)<0.00008&&Math.abs(p.lon-g.lon)<0.00008);
+    places[i]={...places[i],...g};
+   }
+  }
+ }catch(e){console.warn('Geolonia geocoding:',e);}
+ if(!places.length)throw new Error('住所が見つかりません。都道府県・市区町村から入力してください。');
+ const requestedNums=addressNumbers(q);
+ const choices=places.slice(0,8).map(p=>{
+  const got=addressNumbers(p.label);
+  const numberMatch=requestedNums.length===0||requestedNums.every(n=>got.includes(n));
+  return {...p,numberMatch};
+ });
+ const list=choices.map((p,i)=>{
+  const quality=p.approximate?'町丁目の代表地点':p.numberMatch?'番地の数字を確認':'番地の一致未確認';
+  return (i+1)+'. '+p.label+' ['+p.source+'・'+quality+']';
+ }).join('\n');
+ const question='入力した住所：'+q+'\n\n検索候補を確認してください。番地の一致が未確認の候補は、正確な場所ではない可能性があります。\n\n'+list+'\n\n使用する候補の番号を入力してください。キャンセルするとルート検索しません。';
+ const answer=prompt(question,'1');
+ if(answer===null)throw new Error('住所候補の確認をキャンセルしました。入力住所を確認してください。');
  const n=Number(answer);
- if(!Number.isInteger(n)||n<1||n>Math.min(places.length,8))throw new Error('候補番号が正しくありません');
- const p=places[n-1];
- if(p.approximate)status('町丁目の代表地点を使用します。番地の正確な位置ではない場合があります。');
- return [p.lat,p.lon];
+ if(!Number.isInteger(n)||n<1||n>choices.length)throw new Error('候補番号が正しくありません。');
+ const selected=choices[n-1];
+ const ok=confirm('目的地として設定しますか？\n\n入力：'+q+'\n地図候補：'+selected.label+'\n検索元：'+selected.source+'\n'+(selected.numberMatch?'番地の数字：一致を確認':'注意：番地の数字の一致は確認できていません')+'\n'+(selected.approximate?'注意：町丁目の代表地点です。番地位置ではありません。':''));
+ if(!ok)throw new Error('目的地の設定を中止しました。別の住所・候補で検索してください。');
+ return {coords:[selected.lat,selected.lon],label:selected.label,source:selected.source,approximate:selected.approximate||false,numberMatch:selected.numberMatch};
 }
 $('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,17);setTimeout(()=>map.invalidateSize(),250);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
 $('search').onclick=async()=>{
@@ -166,9 +180,10 @@ $('search').onclick=async()=>{
   status('住所候補を検索しています…');
   let from;
   if($('origin').value.trim()==='現在地'||!$('origin').value.trim()){from=current||await geo();current=from}
-  else{from=await choosePlace($('origin').value.trim())}
-  status('目的地の住所を検索しています…');
-  const to=await choosePlace(dest);
+  else{from=(await choosePlace($('origin').value.trim())).coords}
+  status('目的地の住所を照合しています…');
+  const selectedDestination=await choosePlace(dest);
+  const to=selectedDestination.coords;
   status('ルートを取得しています…');
   const url='https://router.project-osrm.org/route/v1/driving/'+from[1]+','+from[0]+';'+to[1]+','+to[0]+'?overview=full&geometries=geojson&steps=true';
   const res=await fetch(url,{cache:'no-store'});
@@ -178,7 +193,8 @@ $('search').onclick=async()=>{
   const route=data.routes[0];
   if(routeLine)routeLine.remove();
   routeLine=L.geoJSON(route.geometry,{style:{color:'#168bcb',weight:6,opacity:.9}}).addTo(map);
-  L.marker(to).addTo(map).bindPopup('目的地').openPopup();
+  if(destinationMarker)destinationMarker.remove();
+  destinationMarker=L.marker(to).addTo(map).bindPopup('目的地：'+selectedDestination.label).openPopup();
   map.fitBounds(routeLine.getBounds(),{padding:[28,28]});
   setTimeout(()=>map.invalidateSize(),250);
   routeSteps=route.legs.flatMap(l=>l.steps).filter(s=>s.maneuver);
@@ -188,7 +204,7 @@ $('search').onclick=async()=>{
   $('steps').innerHTML=routeSteps.slice(0,12).map((s,i)=>'<div>'+(i+1)+'. '+escapeHtml(s.name||'道路')+'・'+escapeHtml(maneuverLabel(s.maneuver))+'</div>').join('');
   $('navBanner').style.display='block';
   $('navMain').textContent='ルート検索完了';
-  $('navSub').textContent=km+' km・約'+mins+'分（目安）';
+  $('navSub').textContent=km+' km・約'+mins+'分（目安） ／ '+selectedDestination.label;
   $('start').disabled=false;
   googleUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';
  }catch(e){status('検索できませんでした：'+e.message)}
