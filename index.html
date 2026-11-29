@@ -139,7 +139,7 @@ const voiceLines={
  now:['ここで{label}してね。ゆっくりで大丈夫。','今のところを{label}だよ。周りに気をつけてね。','はい、ここで{label}ね。落ち着いて進もう。'],
  arrive:['着いたよ！お疲れさま。安全な場所に停めてね。','目的地に到着したよ。運転お疲れさま！','到着だよ。無事に着いてよかった。周囲を確認して停車してね。']
 };
-const voiceLine=(key,vars={})=>pickVoiceLine(voiceLines[key]).replace(/\\{(\\w+)\\}/g,(_,k)=>vars[k]??'');
+const voiceLine=(key,vars={})=>pickVoiceLine(voiceLines[key]).split('{meters}').join(String(vars.meters??'')).split('{label}').join(String(vars.label??''));
 function status(t){$('status').textContent=t}
 function geo(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('この端末では位置情報を利用できません'));navigator.geolocation.getCurrentPosition(p=>resolve([p.coords.latitude,p.coords.longitude]),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})})}
 function normalizeAddress(s){return String(s||'').normalize('NFKC').replace(/[\\s　,，、・]/g,'').replace(/丁目|番地|番|号/g,'-').replace(/--+/g,'-').toLowerCase()}
