@@ -126,7 +126,19 @@ $('confirmDestPick').onclick=()=>{
  status('地図上で指定した位置を目的地に設定しました。');
 };
 let meMarker=null, destinationMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='', activeRouteCoordinates=[], activeDestination=null, rerouting=false, lastRerouteAt=0;
-const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.88;u.pitch=1.12;speechSynthesis.speak(u)};
+const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.92;u.pitch=1.08;speechSynthesis.speak(u)};
+const pickVoiceLine=lines=>lines[Math.floor(Math.random()*lines.length)];
+const voiceLines={
+ start:['それじゃ、出発しよう。安全運転でね。','準備OK！ここから案内するね。','目的地まで一緒に行こう。焦らず安全にね。'],
+ reroute:['ルートを外れたみたい。大丈夫、新しい道を探すね。','あれ、予定の道と違うみたい。ルートを確認するね。','進む道が変わったね。新しいルートに切り替えるよ。'],
+ rerouteDone:['新しい道が見つかったよ。このまま進んでね。','ルートを更新したよ。引き続き案内するね。','新しいルートにしたよ。落ち着いて進もう。'],
+ rerouteFail:['新しいルートが見つからなかったよ。安全な場所で確認してね。','ルートを更新できなかったみたい。無理せず安全な場所に停車してね。'],
+ near:['この先、{meters}メートルで{label}だよ。','{meters}メートル先で{label}ね。準備してね。','もう少し先、{meters}メートルで{label}だよ。'],
+ soon:['まもなく{label}だよ。','そろそろ{label}ね。','次は{label}だよ。気をつけてね。'],
+ now:['ここで{label}ね。','今のところを{label}だよ。','ここを{label}してね。'],
+ arrive:['到着したよ！お疲れさま。安全な場所に停車してね。','目的地に着いたよ。長旅お疲れさま！','着いたね。お疲れさま！周囲を確認して停車してね。']
+};
+const voiceLine=(key,vars={})=>pickVoiceLine(voiceLines[key]).replace(/\\{(\\w+)\\}/g,(_,k)=>vars[k]??'');
 function status(t){$('status').textContent=t}
 function geo(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('この端末では位置情報を利用できません'));navigator.geolocation.getCurrentPosition(p=>resolve([p.coords.latitude,p.coords.longitude]),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})})}
 function normalizeAddress(s){return String(s||'').normalize('NFKC').replace(/[\\s　,，、・]/g,'').replace(/丁目|番地|番|号/g,'-').replace(/--+/g,'-').toLowerCase()}
@@ -372,7 +384,7 @@ $('start').onclick=()=>{
   $('navMain').textContent='ルートを再検索しています…';
   $('navSub').textContent='現在地から目的地まで新しいルートを計算中';
   status('ルートを外れたため、現在地から再検索しています…');
-  say('ルートを外れたみたい。新しい道を探すね。');
+  say(voiceLine('reroute'));
   try{
    const url='https://router.project-osrm.org/route/v1/driving/'+fromPosition[1]+','+fromPosition[0]+';'+activeDestination[1]+','+activeDestination[0]+'?overview=full&geometries=geojson&steps=true';
    const res=await fetch(url,{cache:'no-store'});
@@ -392,20 +404,20 @@ $('start').onclick=()=>{
    $('navMain').textContent='新しいルートに更新しました';
    $('navSub').textContent=km+' km・約'+mins+'分（目安）';
    status('新しいルートに切り替えました。安全運転で進んでね。');
-   say('新しいルートに切り替えたよ。');
+   say(voiceLine('rerouteDone'));
    return true;
   }catch(e){
    $('navMain').textContent='再検索できませんでした';
    $('navSub').textContent='通信状態を確認して、しばらく進んでから再試行します';
    status('ルートの再検索に失敗しました：'+e.message);
-   say('新しいルートを探せなかったよ。安全な場所で確認してね。');
+   say(voiceLine('rerouteFail'));
    return false;
   }finally{rerouting=false;}
  }
  $('navBanner').style.display='block';
  $('navMain').textContent='GPS位置を確認しています…';
  $('navSub').textContent='安全な場所で案内を開始してください';
- say('案内を始めるね。安全運転で行こうね。');
+ say(voiceLine('start'));
  status('GPS案内中です。現在地を確認しています。');
  $('stop').disabled=false;
  watchId=navigator.geolocation.watchPosition(p=>{
@@ -425,7 +437,7 @@ $('start').onclick=()=>{
    $('navMain').textContent='目的地に到着しました';
    $('navSub').textContent='お疲れさま！安全な場所に停車してね';
    status('目的地に到着しました');
-   say('目的地に到着したよ。お疲れさま！安全な場所に停車してね。');
+   say(voiceLine('arrive'));
    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
    watchId=null;$('stop').disabled=true;return;
   }
@@ -438,7 +450,7 @@ $('start').onclick=()=>{
   if(m.type==='arrive'&&d<60){
    $('navMain').textContent='目的地に到着しました';
    $('navSub').textContent='お疲れさま！安全な場所に停車してね';
-   say('目的地に到着したよ。お疲れさま！');
+   say(voiceLine('arrive'));
    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
    watchId=null;$('stop').disabled=true;return;
   }
@@ -450,7 +462,7 @@ $('start').onclick=()=>{
   }
   if(d<45){
    if(warnedStep!==stepIndex||Date.now()-lastVoiceAt>5000){
-    say('ここで'+label+'ね。気をつけて。');lastVoiceAt=Date.now();
+    say(voiceLine('now',{label}));lastVoiceAt=Date.now();
    }
    stepIndex++;warnedStep=-1;
   }
