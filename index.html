@@ -126,17 +126,18 @@ $('confirmDestPick').onclick=()=>{
  status('地図上で指定した位置を目的地に設定しました。');
 };
 let meMarker=null, destinationMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='', activeRouteCoordinates=[], activeDestination=null, rerouting=false, lastRerouteAt=0;
-const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.92;u.pitch=1.08;speechSynthesis.speak(u)};
+const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.96;u.pitch=1.08;speechSynthesis.speak(u)};
 const pickVoiceLine=lines=>lines[Math.floor(Math.random()*lines.length)];
+// 助手席から自然に声をかけるような、短くやわらかい案内
 const voiceLines={
- start:['それじゃ、出発しよう。安全運転でね。','準備OK！ここから案内するね。','目的地まで一緒に行こう。焦らず安全にね。'],
- reroute:['ルートを外れたみたい。大丈夫、新しい道を探すね。','あれ、予定の道と違うみたい。ルートを確認するね。','進む道が変わったね。新しいルートに切り替えるよ。'],
- rerouteDone:['新しい道が見つかったよ。このまま進んでね。','ルートを更新したよ。引き続き案内するね。','新しいルートにしたよ。落ち着いて進もう。'],
- rerouteFail:['新しいルートが見つからなかったよ。安全な場所で確認してね。','ルートを更新できなかったみたい。無理せず安全な場所に停車してね。'],
- near:['この先、{meters}メートルで{label}だよ。','{meters}メートル先で{label}ね。準備してね。','もう少し先、{meters}メートルで{label}だよ。'],
- soon:['まもなく{label}だよ。','そろそろ{label}ね。','次は{label}だよ。気をつけてね。'],
- now:['ここで{label}ね。','今のところを{label}だよ。','ここを{label}してね。'],
- arrive:['到着したよ！お疲れさま。安全な場所に停車してね。','目的地に着いたよ。長旅お疲れさま！','着いたね。お疲れさま！周囲を確認して停車してね。']
+ start:['よし、出発しよう。目的地まで一緒に行くね。','準備できたよ。道案内は任せてね。安全運転で行こう。','それじゃ出発！慌てなくて大丈夫、次のポイントを案内するね。'],
+ reroute:['あれ、予定のルートから少し外れたみたい。大丈夫、道を確認するね。','進む道が変わったね。今いる場所から、行きやすいルートを探してみるよ。','ちょっとルートを見直すね。そのまま安全に進んでね。'],
+ rerouteDone:['新しいルートが見つかったよ。ここからまた案内するね。','大丈夫、新しい道に切り替えたよ。このまま進もう。','ルートを更新できたよ。引き続き、次の曲がり角を案内するね。'],
+ rerouteFail:['ごめんね、新しいルートを見つけられなかったよ。安全な場所で確認しよう。','ルートの再検索がうまくいかなかったみたい。無理せず安全な場所で確認してね。'],
+ near:['この先、{meters}メートルくらいで{label}だよ。','次は{meters}メートル先で{label}ね。そろそろ準備しておこう。','もう少し先だよ。{meters}メートルくらいで{label}してね。'],
+ soon:['そろそろ{label}だよ。周りをよく見てね。','次のところで{label}ね。ゆっくりで大丈夫だよ。','もうすぐ{label}だよ。安全確認を忘れずにね。'],
+ now:['ここで{label}してね。ゆっくりで大丈夫。','今のところを{label}だよ。周りに気をつけてね。','はい、ここで{label}ね。落ち着いて進もう。'],
+ arrive:['着いたよ！お疲れさま。安全な場所に停めてね。','目的地に到着したよ。運転お疲れさま！','到着だよ。無事に着いてよかった。周囲を確認して停車してね。']
 };
 const voiceLine=(key,vars={})=>pickVoiceLine(voiceLines[key]).replace(/\\{(\\w+)\\}/g,(_,k)=>vars[k]??'');
 function status(t){$('status').textContent=t}
