@@ -43,6 +43,20 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+let screenWakeLock=null;
+async function keepScreenAwake(){
+ if(!('wakeLock' in navigator))return false;
+ try{
+  if(screenWakeLock && !screenWakeLock.released)return true;
+  screenWakeLock=await navigator.wakeLock.request('screen');
+  screenWakeLock.addEventListener('release',()=>{screenWakeLock=null;});
+  return true;
+ }catch(e){return false;}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepScreenAwake();});
+window.addEventListener('pageshow',()=>keepScreenAwake());
+document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
+keepScreenAwake();
 const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
 let meMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='';
