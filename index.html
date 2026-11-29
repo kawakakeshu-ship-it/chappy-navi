@@ -140,12 +140,15 @@ async function searchNamedPlace(q){
  // 公式店舗情報で確認できる代表的な施設名は、住所に変換してから通常の住所検索へ渡す
  const knownPlaces=[
   {keys:['スーパービバホーム岩槻','スーパービバホーム岩槻店','ビバホーム岩槻'],address:'埼玉県さいたま市岩槻区府内3丁目7番1号',label:'スーパービバホーム岩槻店'},
-  {keys:['岡崎巧芸','株式会社岡崎巧芸'],address:'埼玉県さいたま市岩槻区釣上新田1083-1',label:'株式会社岡崎巧芸'}
+  {keys:['岡崎巧芸','株式会社岡崎巧芸'],address:'埼玉県さいたま市岩槻区大字釣上新田1083-1',coords:[35.89354285,139.74263],label:'株式会社岡崎巧芸'}
  ];
  const compact=s=>String(s||'').normalize('NFKC').replace(/[\\s　・]/g,'').toLowerCase();
  const key=compact(q);
  const known=knownPlaces.find(p=>p.keys.some(k=>key.includes(compact(k))));
  if(known){
+  if(Array.isArray(known.coords)&&known.coords.length===2){
+   return {coords:known.coords,label:known.label+'（登録住所）',source:'登録済み施設データ',approximate:false,numberMatch:false};
+  }
   try{
    const normalized=await normalizeJapaneseAddress(known.address);
    const point=normalized?.point;
