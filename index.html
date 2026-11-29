@@ -141,7 +141,23 @@ async function searchNamedPlace(q){
  if(!res.ok)throw new Error('施設名検索サービスに接続できません');
  const data=await res.json();
  const features=(data.features||[]).filter(f=>Array.isArray(f.geometry?.coordinates)&&f.geometry.coordinates.length>=2);
- if(!features.length)return null;
+ if(!features.length){
+  // Photonに施設がない場合だけ、OSM Nominatimで一度だけ名称検索する
+  const nurl='https://nominatim.openstreetmap.org/search?format=jsonv2&q='+encodeURIComponent(q)+'&countrycodes=jp&layer=poi,address&limit=5&addressdetails=1&accept-language=ja';
+  const nr=await fetch(nurl,{headers:{'Accept':'application/json'},cache:'no-store'});
+  if(!nr.ok)throw new Error('施設名検索サービスに接続できません');
+  const nd=await nr.json();
+  const results=Array.isArray(nd)?nd.filter(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lon))):[];
+  if(!results.length)return null;
+  const norm=s=>String(s||'').replace(/[\\s　・]/g,'').toLowerCase();
+  const wanted=norm(q);
+  results.sort((a,b)=>{
+   const an=norm(a.name||a.display_name),bn=norm(b.name||b.display_name);
+   return (bn===wanted?2:bn.includes(wanted)?1:0)-(an===wanted?2:an.includes(wanted)?1:0);
+  });
+  const best=results[0];
+  return {coords:[Number(best.lat),Number(best.lon)],label:best.name||best.display_name||q,source:'OpenStreetMap Nominatim施設名検索',approximate:false,numberMatch:false};
+ }
  const norm=s=>String(s||'').replace(/[\\s　・]/g,'').toLowerCase();
  const wanted=norm(q);
  features.sort((a,b)=>{
