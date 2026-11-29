@@ -86,7 +86,7 @@ window.addEventListener('pageshow',()=>keepScreenAwake());
 document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
 const map=L.map('map',{zoomControl:true,minZoom:1,maxBounds:[[-180,-85],[180,85]],maxBoundsViscosity:1}).setView([35.906,139.623],12);
-maplibreGL({style:'https://tiles.openfreemap.org/styles/bright'}).addTo(map);
+maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty'}).addTo(map);
 const HOME_COORDS_KEY='chappyNaviHomeCoords';
 let mapPickMode=null,pendingMapCoords=null,pickMarker=null,manualDestination=null;
 map.on('click',e=>{
