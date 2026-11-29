@@ -49,7 +49,20 @@ let meMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, an
 const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.95;speechSynthesis.speak(u)};
 function status(t){$('status').textContent=t}
 function geo(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('この端末では位置情報を利用できません'));navigator.geolocation.getCurrentPosition(p=>resolve([p.coords.latitude,p.coords.longitude]),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000})})}
-async function geocode(q){const url='https://photon.komoot.io/api/?limit=1&lang=ja&q='+encodeURIComponent(q);const r=await fetch(url);if(!r.ok)throw new Error('場所の検索に失敗しました');const j=await r.json();if(!j.features?.length)throw new Error('場所が見つかりません。住所や施設名を変えてください');const c=j.features[0].geometry.coordinates;return [c[1],c[0]]}
+async function geocode(q){
+ const queries=[q,q+' 埼玉県 さいたま市 岩槻区',q+' 日本'];
+ for(const term of queries){
+  try{
+   const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=jp&q='+encodeURIComponent(term),{headers:{'Accept-Language':'ja'}});
+   if(r.ok){const a=await r.json();if(a.length)return [Number(a[0].lat),Number(a[0].lon)];}
+  }catch(e){}
+  try{
+   const r=await fetch('https://photon.komoot.io/api/?limit=3&lang=ja&q='+encodeURIComponent(term));
+   if(r.ok){const j=await r.json();if(j.features?.length){const f=j.features.find(x=>x.properties?.country==='Japan')||j.features[0];const c=f.geometry.coordinates;return [c[1],c[0]];}}
+  }catch(e){}
+ }
+ throw new Error('目的地が見つからないか、検索サービスに接続できません。施設名に市区町村・住所を加えて再試行してください。');
+}
 $('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,16);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
 $('search').onclick=async()=>{const dest=$('destination').value.trim();if(!dest){status('目的地を入力してください');return}try{status('場所とルートを検索しています…');let from;if($('origin').value.trim()==='現在地'||!$('origin').value.trim()){from=current||await geo();current=from}else{from=await geocode($('origin').value.trim())}const to=await geocode(dest);const url='https://router.project-osrm.org/route/v1/driving/'+from[1]+','+from[0]+';'+to[1]+','+to[0]+'?overview=full&geometries=geojson&steps=true';const res=await fetch(url);if(!res.ok)throw new Error('ルートサーバーに接続できません');const data=await res.json();if(data.code!=='Ok'||!data.routes?.length)throw new Error('ルートが見つかりません');const route=data.routes[0];if(routeLine)routeLine.remove();routeLine=L.geoJSON(route.geometry,{style:{color:'#168bcb',weight:6,opacity:.9}}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[24,24]});routeSteps=route.legs.flatMap(l=>l.steps).filter(s=>s.maneuver);announced.clear();const km=(route.distance/1000).toFixed(1),mins=Math.round(route.duration/60);status('ルート候補：'+km+' km ／ 約'+mins+'分（目安）。音声案内は試作です。');$('steps').textContent=routeSteps.slice(0,8).map((s,i)=>(i+1)+'. '+(s.name||'道路')+'・'+(s.maneuver.type==='turn'?(s.maneuver.modifier||'曲がる')+'方向':s.maneuver.type)).join('　');$('start').disabled=false;googleUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';}catch(e){status('検索できませんでした：'+e.message)}};
 $('google').onclick=()=>{if(googleUrl)window.open(googleUrl,'_blank');else{const d=$('destination').value.trim();if(d)window.open('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(d)+'&travelmode=driving','_blank');else status('先に目的地を入力してください')}};
