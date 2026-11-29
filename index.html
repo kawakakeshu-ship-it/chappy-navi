@@ -10,6 +10,15 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.svg">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.3.0/dist/maplibre-gl.css">
+<script type="importmap">
+{
+  "imports": {
+    "leaflet": "https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js",
+    "maplibre-gl": "https://unpkg.com/maplibre-gl@6.3.0/dist/maplibre-gl.mjs"
+  }
+}
+</script>
 <title>チャッピーナビ</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1422;color:#f4f8fc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);min-height:100vh}
@@ -58,8 +67,9 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 </section>
 <p class="note">地図：OpenStreetMap ／ 検索・経路：公開デモサービスを利用しています。交通渋滞・通行止め・車高制限などは反映されません。音声案内は試作機能で、位置ずれや案内の遅れが起こる場合があります。iPhoneの画面ロック中・バックグラウンドではGPSや音声が停止することがあります。実際の運転ではGoogleマップ等のナビを優先し、運転中は画面を操作しないでください。</p>
 </main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
+<script type="module">
+import * as L from 'leaflet';
+import { maplibreGL } from 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.mjs';
 const $=id=>document.getElementById(id);
 let screenWakeLock=null;
 async function keepScreenAwake(){
@@ -75,8 +85,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pageshow',()=>keepScreenAwake());
 document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
-const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+const map=L.map('map',{zoomControl:true,minZoom:1,maxBounds:[[-180,-85],[180,85]],maxBoundsViscosity:1}).setView([35.906,139.623],12);
+maplibreGL({style:'https://tiles.openfreemap.org/styles/bright'}).addTo(map);
 const HOME_COORDS_KEY='chappyNaviHomeCoords';
 let mapPickMode=null,pendingMapCoords=null,pickMarker=null,manualDestination=null;
 map.on('click',e=>{
