@@ -38,10 +38,14 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 <label for="origin">出発地</label><input id="origin" value="現在地" placeholder="現在地 / 自宅 / 住所・施設名">
 <div class="home-tools">
  <input id="homeAddress" type="text" autocomplete="street-address" placeholder="自宅住所を入力（この端末に保存）">
- <div class="grid"><button class="secondary" id="saveHome" type="button">自宅を保存</button><button class="secondary" id="useHome" type="button">自宅を出発地に設定</button></div>
- <div class="note">自宅住所はこの端末のブラウザ内に保存し、GitHubには書き込みません。</div>
+ <div class="grid"><button class="secondary" id="saveHome" type="button">自宅住所を保存</button><button class="secondary" id="useHome" type="button">自宅を出発地に設定</button></div>
+ <button class="secondary" id="pickHome" type="button" style="width:100%;margin-top:8px">地図上で自宅の位置を指定</button>
+ <div class="note">住所と地図上の座標はこの端末のブラウザ内に保存します。</div>
 </div>
 <label for="destination">目的地</label><input id="destination" placeholder="住所・施設名を入力">
+<button class="secondary" id="pickDestination" type="button" style="width:100%;margin-top:8px">地図上で目的地を指定</button>
+<div id="pickHelp" class="note" style="display:none">地図を拡大・移動して、目的地の位置をタップしてください。その後、表示される確定ボタンを押します。</div>
+<div class="grid" id="pickConfirm" style="display:none"><button class="secondary" id="confirmHomePick" type="button">この位置を自宅に保存</button><button class="secondary" id="confirmDestPick" type="button">この位置を目的地に設定</button></div>
 <button class="primary" id="search">地図でルート検索</button>
 <div class="grid"><button class="secondary" id="locate">現在地を表示</button><button class="secondary" id="google">Googleマップで開く</button></div>
 </section>
@@ -73,6 +77,44 @@ document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
 const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+const HOME_COORDS_KEY='chappyNaviHomeCoords';
+let mapPickMode=null,pendingMapCoords=null,pickMarker=null,manualDestination=null;
+map.on('click',e=>{
+ if(!mapPickMode)return;
+ pendingMapCoords=[e.latlng.lat,e.latlng.lng];
+ if(pickMarker)pickMarker.remove();
+ pickMarker=L.marker(pendingMapCoords,{draggable:true}).addTo(map).bindPopup('選択した位置').openPopup();
+ pickMarker.on('dragend',()=>{const p=pickMarker.getLatLng();pendingMapCoords=[p.lat,p.lng];});
+ $('pickConfirm').style.display='grid';
+ $('pickHelp').textContent='ピンの位置を確認してください。必要ならピンをドラッグして微調整できます。';
+ status('地図上の位置を選択しました。ピンを確認して確定してください。');
+});
+function beginMapPick(mode){
+ mapPickMode=mode;
+ pendingMapCoords=null;
+ $('pickConfirm').style.display='none';
+ $('pickHelp').style.display='block';
+ $('pickHelp').textContent='地図を拡大・移動して、'+(mode==='home'?'自宅':'目的地')+'の位置をタップしてください。ピンはドラッグで微調整できます。';
+ status('地図上で'+(mode==='home'?'自宅':'目的地')+'の位置をタップしてください。');
+ $('map').scrollIntoView({behavior:'smooth',block:'center'});
+ setTimeout(()=>map.invalidateSize(),300);
+}
+$('pickHome').onclick=()=>beginMapPick('home');
+$('pickDestination').onclick=()=>beginMapPick('destination');
+$('confirmHomePick').onclick=()=>{
+ if(!pendingMapCoords)return;
+ try{localStorage.setItem(HOME_COORDS_KEY,JSON.stringify(pendingMapCoords));}catch(e){status('自宅位置を保存できませんでした');return;}
+ $('origin').value='自宅';
+ mapPickMode=null;$('pickConfirm').style.display='none';$('pickHelp').style.display='none';
+ status('地図上で指定した自宅位置をこの端末に保存しました。');
+};
+$('confirmDestPick').onclick=()=>{
+ if(!pendingMapCoords)return;
+ manualDestination={coords:[...pendingMapCoords],label:'地図で指定した目的地'};
+ $('destination').value='地図で指定した目的地';
+ mapPickMode=null;$('pickConfirm').style.display='none';$('pickHelp').style.display='none';
+ status('地図上で指定した位置を目的地に設定しました。');
+};
 let meMarker=null, destinationMarker=null, routeLine=null, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='';
 const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.88;u.pitch=1.12;speechSynthesis.speak(u)};
 function status(t){$('status').textContent=t}
@@ -109,7 +151,11 @@ async function choosePlace(q){
  // point.level 8だけを番地・街区レベルの位置として採用する
  if(Number(p.level)!==8){
   const accuracy=Number(p.level)===3?'町丁目の代表地点':Number(p.level)===2?'市区町村の代表地点':'番地より粗い代表地点';
-  throw new Error('「'+label+'」までは読み取れましたが、地図座標は'+accuracy+'です。番地の正確な位置情報がないため、誤案内を防ぐためルート検索を中止しました。Googleマップで場所を確認するか、地図上でピンを手動指定できる機能を次に追加できます。');
+  const rough=[Number(p.lat),Number(p.lng)];
+  map.setView(rough,18);
+  if(pickMarker)pickMarker.remove();
+  pickMarker=L.marker(rough).addTo(map).bindPopup('住所のおおよその位置（番地未確定）').openPopup();
+  throw new Error('「'+label+'」までは読み取れましたが、座標は'+accuracy+'です。地図をこの付近に移動しました。「地図上で'+(q===(localStorage.getItem(HOME_KEY)||'')?'自宅':'目的地')+'の位置を指定」を押し、正確な場所をタップしてください。');
  }
  return {
   coords:[Number(p.lat),Number(p.lng)],
@@ -156,12 +202,24 @@ $('search').onclick=async()=>{
   const originText=$('origin').value.trim();
   if(originText==='現在地'||!originText){from=current||await geo();current=from}
   else if(originText==='自宅'){
-   const homeAddress=localStorage.getItem(HOME_KEY)||$('homeAddress').value.trim();
-   if(!homeAddress)throw new Error('自宅住所が未登録です。自宅住所を入力して保存してください。');
-   from=(await choosePlace(homeAddress)).coords;
+   let savedHomeCoords=null;
+   try{savedHomeCoords=JSON.parse(localStorage.getItem(HOME_COORDS_KEY)||'null');}catch(e){}
+   if(Array.isArray(savedHomeCoords)&&savedHomeCoords.length===2&&savedHomeCoords.every(Number.isFinite)){
+    from=savedHomeCoords;
+   }else{
+    const homeAddress=localStorage.getItem(HOME_KEY)||$('homeAddress').value.trim();
+    if(!homeAddress)throw new Error('自宅住所または地図上の自宅位置を登録してください。');
+    from=(await choosePlace(homeAddress)).coords;
+   }
   }else{from=(await choosePlace(originText)).coords}
-  status('目的地の住所を照合しています…');
-  const selectedDestination=await choosePlace(dest);
+  status('目的地の位置を確認しています…');
+  let selectedDestination;
+  if(manualDestination&&dest==='地図で指定した目的地'){
+   selectedDestination=manualDestination;
+  }else{
+   selectedDestination=await choosePlace(dest);
+   manualDestination=null;
+  }
   const to=selectedDestination.coords;
   status('ルートを取得しています…');
   const url='https://router.project-osrm.org/route/v1/driving/'+from[1]+','+from[0]+';'+to[1]+','+to[0]+'?overview=full&geometries=geojson&steps=true';
