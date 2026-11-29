@@ -64,6 +64,7 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 <p class="note">地図：OpenStreetMap ／ 検索・経路：公開デモサービスを利用しています。交通渋滞・通行止め・車高制限などは反映されません。音声案内は試作機能で、位置ずれや案内の遅れが起こる場合があります。iPhoneの画面ロック中・バックグラウンドではGPSや音声が停止することがあります。実際の運転ではGoogleマップ等のナビを優先し、運転中は画面を操作しないでください。</p>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@tomickigrzegorz/leaflet-rotate/dist/leaflet-rotate.umd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let screenWakeLock=null;
@@ -80,7 +81,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pageshow',()=>keepScreenAwake());
 document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
-const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
+const map=L.map('map',{zoomControl:true,rotate:true}).setView([35.906,139.623],12);
 // Googleマップに近い、道路の階層と地名が見やすいEsri標準道路地図
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
  maxZoom:19,
@@ -358,6 +359,9 @@ function maneuverLabel(m){
  return '道なりに進む';
 }
 function distance(a,b){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+ let lastHeadingPosition=null,lastHeadingUpdateAt=0;
+ function bearingBetween(a,b){const rad=Math.PI/180,lat1=a[0]*rad,lat2=b[0]*rad,dLon=(b[1]-a[1])*rad;const y=Math.sin(dLon)*Math.cos(lat2),x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);return (Math.atan2(y,x)/rad+360)%360;}
+ function updateMapHeading(position,coords){let heading=Number(coords.heading);if(!Number.isFinite(heading)||heading<0){if(lastHeadingPosition&&distance(lastHeadingPosition,position)>5){heading=bearingBetween(lastHeadingPosition,position);}else{return;}}if(Date.now()-lastHeadingUpdateAt<250)return;lastHeadingUpdateAt=Date.now();if(typeof map.setHeading==='function')map.setHeading(heading,{ease:0.22,deadzone:1});lastHeadingPosition=position;}
 function distanceToRouteMeters(point,coordinates){
  if(!coordinates||coordinates.length<2)return Infinity;
  const lat0=point[0]*Math.PI/180,cosLat=Math.cos(lat0),R=6371000;
@@ -426,6 +430,7 @@ $('start').onclick=()=>{
   const pos=[p.coords.latitude,p.coords.longitude];
   current=pos;
   if(meMarker)meMarker.setLatLng(pos);else meMarker=L.marker(pos).addTo(map).bindPopup('現在地');
+  updateMapHeading(pos,p.coords);
   map.panTo(pos,{animate:true,duration:.4});
   if(rerouting)return;
   const offDistance=distanceToRouteMeters(pos,activeRouteCoordinates);
@@ -474,6 +479,6 @@ $('start').onclick=()=>{
   $('navSub').textContent='位置情報の許可と通信状態を確認してください';
  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 };
-$('stop').onclick=()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;speechSynthesis?.cancel();$('stop').disabled=true;$('navMain').textContent='案内を停止しました';$('navSub').textContent='再開する場合は「音声案内を開始」を押してください';status('音声案内を停止しました')};
+$('stop').onclick=()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;if(typeof map.stopHeadingUp==='function')map.stopHeadingUp();map.setBearing(0);lastHeadingPosition=null;lastHeadingUpdateAt=0;speechSynthesis?.cancel();$('stop').disabled=true;$('navMain').textContent='案内を停止しました';$('navSub').textContent='再開する場合は「音声案内を開始」を押してください';status('音声案内を停止しました')};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
