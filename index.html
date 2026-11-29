@@ -21,13 +21,18 @@ label{display:block;color:#c5d4e5;font-size:13px;margin:9px 0 6px}input{width:10
 .home-tools button{font-size:13px;padding:11px 7px}
 .home-tools .note{margin-top:7px;padding:0;font-size:10px}
 button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:700;cursor:pointer}.primary{background:#24c28d;color:#05251b;width:100%;margin-top:13px}.secondary{background:#2a3e59;color:#f3f7fc}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}.grid button{width:100%}
-#map{height:64vh;min-height:420px;max-height:720px;border-radius:17px;overflow:hidden;background:#dbe5ec;position:sticky;top:8px;z-index:400;box-shadow:0 8px 24px #0005}
+#map{height:68vh;min-height:460px;max-height:760px;border-radius:17px;overflow:hidden;background:#dbe5ec;position:sticky;top:8px;z-index:400;box-shadow:0 8px 24px #0005}
+/* 地図の著作権表示は必要な表記を残しつつ、地図を隠さない小さな表示に */
+.leaflet-control-attribution{max-width:72%;font-size:9px;line-height:1.25;padding:2px 5px!important;white-space:normal!important;background:rgba(255,255,255,.82)!important;color:#333}
+.leaflet-control-attribution a{color:#176b9b}
+.leaflet-bottom{bottom:2px}
+.leaflet-right{right:2px}
 #status{font-size:14px;line-height:1.55;color:#d5e3f2;min-height:24px;margin:8px 2px}
 #navBanner{display:none;background:#0b1728;border:1px solid #38516f;border-radius:15px;padding:13px 15px;margin:8px 0 10px}
 #navMain{font-size:22px;font-weight:800;line-height:1.35;color:#fff}
 #navSub{font-size:13px;color:#9fb5cc;margin-top:5px}
 #steps{font-size:13px;color:#b7c9dc;line-height:1.7;margin-top:8px;max-height:150px;overflow:auto}
-@media(max-width:480px){#map{height:60vh;min-height:380px;top:6px}#navMain{font-size:20px}}
+@media(max-width:480px){#map{height:66vh;min-height:440px;top:6px}#navMain{font-size:20px}.leaflet-control-attribution{max-width:68%;font-size:8px;line-height:1.2}}
 .note{font-size:11px;color:#9db0c6;line-height:1.6;padding:0 5px}
 .leaflet-container{font:14px -apple-system,BlinkMacSystemFont,sans-serif}
 </style>
