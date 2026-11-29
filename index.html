@@ -34,7 +34,9 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 #steps{font-size:13px;color:#b7c9dc;line-height:1.7;margin-top:8px;max-height:150px;overflow:auto}
 @media(max-width:480px){#map{height:66vh;min-height:440px;top:6px}#navMain{font-size:20px}.leaflet-control-attribution{max-width:68%;font-size:8px;line-height:1.2}}
 .note{font-size:11px;color:#9db0c6;line-height:1.6;padding:0 5px}
-.leaflet-container{font:14px -apple-system,BlinkMacSystemFont,sans-serif}
+ .leaflet-container{font:14px -apple-system,BlinkMacSystemFont,sans-serif}
+ .vehicle-arrow{width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-bottom:28px solid #f01828;filter:drop-shadow(0 1px 2px #111);position:relative}
+ .vehicle-arrow:after{content:'';position:absolute;left:-8px;top:7px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:18px solid #ff5360}
 </style>
 </head>
 <body><main>
@@ -82,6 +84,7 @@ window.addEventListener('pageshow',()=>keepScreenAwake());
 document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
 const map=L.map('map',{zoomControl:true,rotate:true}).setView([35.906,139.623],12);
+ const vehicleIcon=L.divIcon({className:'',html:'<div class="vehicle-arrow"></div>',iconSize:[28,30],iconAnchor:[14,15]});
 // Googleマップに近い、道路の階層と地名が見やすいEsri標準道路地図
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
  maxZoom:19,
@@ -284,7 +287,7 @@ $('useHome').onclick=()=>{
  status('出発地を自宅に設定しました。');
 };
 loadHomeAddress();
-$('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p).addTo(map).bindPopup('現在地');map.setView(p,17);setTimeout(()=>map.invalidateSize(),250);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
+$('locate').onclick=async()=>{try{status('現在地を取得しています…');const p=await geo();current=p;if(meMarker)meMarker.remove();meMarker=L.marker(p,{icon:vehicleIcon}).addTo(map).bindPopup('現在地');map.setView(p,17);setTimeout(()=>map.invalidateSize(),250);status('現在地を表示しました');}catch(e){status('現在地を取得できません：'+e.message)}};
 $('search').onclick=async()=>{
  const dest=$('destination').value.trim();
  if(!dest){status('目的地を入力してください');return}
@@ -429,7 +432,7 @@ $('start').onclick=()=>{
  watchId=navigator.geolocation.watchPosition(p=>{
   const pos=[p.coords.latitude,p.coords.longitude];
   current=pos;
-  if(meMarker)meMarker.setLatLng(pos);else meMarker=L.marker(pos).addTo(map).bindPopup('現在地');
+  if(meMarker)meMarker.setLatLng(pos);else meMarker=L.marker(pos,{icon:vehicleIcon}).addTo(map).bindPopup('現在地');
   updateMapHeading(pos,p.coords);
   map.panTo(pos,{animate:true,duration:.4});
   if(rerouting)return;
