@@ -76,9 +76,10 @@ window.addEventListener('pageshow',()=>keepScreenAwake());
 document.addEventListener('click',()=>keepScreenAwake(),{passive:true});
 keepScreenAwake();
 const map=L.map('map',{zoomControl:true}).setView([35.906,139.623],12);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+// Googleマップに近い、道路の階層と地名が見やすいEsri標準道路地図
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
  maxZoom:19,
- attribution:'© OpenStreetMap contributors'
+ attribution:'Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community'
 }).addTo(map);
 const HOME_COORDS_KEY='chappyNaviHomeCoords';
 let mapPickMode=null,pendingMapCoords=null,pickMarker=null,manualDestination=null;
