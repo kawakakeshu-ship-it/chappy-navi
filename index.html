@@ -456,8 +456,8 @@ $('start').onclick=()=>{
   }
   if(d<300&&warnedStep!==stepIndex){
    warnedStep=stepIndex;
-   const spoken=d>130?'この先、'+meters+'メートルで'+label+'だよ。':'まもなく'+label+'だよ。';
-   say(spoken+'気をつけてね。');
+   const spoken=d>130?voiceLine('near',{meters,label}):voiceLine('soon',{meters,label});
+   say(spoken);
    status('案内中：'+road);
   }
   if(d<45){
