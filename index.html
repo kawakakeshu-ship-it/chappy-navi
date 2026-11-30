@@ -255,9 +255,11 @@ async function choosePlace(q){
   const rough=[Number(p.lat),Number(p.lng)];
   map.setView(rough,18);
   if(pickMarker)pickMarker.remove();
-  pickMarker=L.marker(rough).addTo(map).bindPopup('住所のおおよその位置（番地未確定）').openPopup();
+  pickMarker=L.marker(rough).addTo(map).bindPopup('住所のおおよその位置（番地未確定）');
+  map.closePopup();
   const mode=q===(localStorage.getItem(HOME_KEY)||'')?'home':'destination';
   beginMapPick(mode);
+  status('住所付近を表示したよ。地図を拡大して、目的地の建物や入口をタップしてね。');
   throw new Error('「'+label+'」までは読み取れましたが、座標は'+accuracy+'です。地図を付近まで移動しました。地図を拡大して正確な場所をタップし、表示されたボタンで確定してください。');
  }
  return {
