@@ -142,9 +142,9 @@ $('confirmDestPick').onclick=()=>{
 };
 let meMarker=null, destinationMarker=null, routeLine=null, routeLayers=[], routeCandidates=[], selectedRouteIndex=0, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='', activeRouteCoordinates=[], activeDestination=null, rerouting=false, lastRerouteAt=0;
 let japaneseVoice=null;
-function loadJapaneseVoice(){if(!('speechSynthesis'in window))return;const voices=speechSynthesis.getVoices();japaneseVoice=voices.find(v=>/^ja(-|$)/i.test(v.lang))||null;}
+function loadJapaneseVoice(){if(!('speechSynthesis'in window))return;const voices=speechSynthesis.getVoices().filter(v=>/^ja(-|$)/i.test(v.lang));japaneseVoice=voices.find(v=>/siri/i.test(v.name)&&/(voice\s*2|声\s*2|\b2\b)/i.test(v.name))||voices.find(v=>/siri/i.test(v.name))||null;}
 if('speechSynthesis'in window){loadJapaneseVoice();speechSynthesis.addEventListener('voiceschanged',loadJapaneseVoice);}
-const say=t=>{if(!('speechSynthesis'in window)){status('このブラウザは音声読み上げに対応していません');return;}try{speechSynthesis.cancel();speechSynthesis.resume();const u=new SpeechSynthesisUtterance(String(t));u.lang='ja-JP';u.rate=.96;u.pitch=1.08;if(japaneseVoice)u.voice=japaneseVoice;u.onerror=e=>{console.warn('Speech synthesis error:',e);status('音声を再生できません。iPhoneの消音モード・音量・音声設定を確認してね。');};speechSynthesis.speak(u);}catch(e){console.error(e);status('音声の再生を開始できませんでした。');}};
+const say=t=>{if(!('speechSynthesis'in window)){status('このブラウザは音声読み上げに対応していません');return;}try{speechSynthesis.cancel();speechSynthesis.resume();const u=new SpeechSynthesisUtterance(String(t));u.lang='ja-JP';u.rate=.94;u.pitch=1.0;if(japaneseVoice)u.voice=japaneseVoice;u.onerror=e=>{console.warn('Speech synthesis error:',e);status('音声を再生できません。iPhoneの消音モード・音量・音声設定を確認してね。');};speechSynthesis.speak(u);}catch(e){console.error(e);status('音声の再生を開始できませんでした。');}};
 const pickVoiceLine=lines=>lines[Math.floor(Math.random()*lines.length)];
 // 助手席から自然に声をかけるような、短くやわらかい案内
 const voiceLines={
