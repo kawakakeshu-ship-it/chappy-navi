@@ -67,6 +67,7 @@ button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:
 <div id="navBanner" aria-live="polite"><div id="navMain">ルート案内</div><div id="navSub">次の案内がここに表示されます</div></div>
 <div id="status" aria-live="polite">目的地を入力して「地図でルート検索」を押してください。</div>
 <div class="grid"><button class="secondary" id="start" disabled>音声案内を開始</button><button class="secondary" id="stop" disabled>案内を停止</button></div>
+ <button class="secondary" id="voiceTest" type="button" style="width:100%;margin-top:9px">チャッピーの音声テスト</button>
 <div id="steps"></div>
 </section>
 <p class="note">地図：OpenStreetMap ／ 検索・経路：公開デモサービスを利用しています。交通渋滞・通行止め・車高制限などは反映されません。音声案内は試作機能で、位置ずれや案内の遅れが起こる場合があります。iPhoneの画面ロック中・バックグラウンドではGPSや音声が停止することがあります。実際の運転ではGoogleマップ等のナビを優先し、運転中は画面を操作しないでください。</p>
@@ -140,7 +141,10 @@ $('confirmDestPick').onclick=()=>{
  status('地図上で指定した位置を目的地に設定しました。');
 };
 let meMarker=null, destinationMarker=null, routeLine=null, routeLayers=[], routeCandidates=[], selectedRouteIndex=0, current=null, routeSteps=[], watchId=null, announced=new Set(), googleUrl='', activeRouteCoordinates=[], activeDestination=null, rerouting=false, lastRerouteAt=0;
-const say=t=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.96;u.pitch=1.08;speechSynthesis.speak(u)};
+let japaneseVoice=null;
+function loadJapaneseVoice(){if(!('speechSynthesis'in window))return;const voices=speechSynthesis.getVoices();japaneseVoice=voices.find(v=>/^ja(-|$)/i.test(v.lang))||null;}
+if('speechSynthesis'in window){loadJapaneseVoice();speechSynthesis.addEventListener('voiceschanged',loadJapaneseVoice);}
+const say=t=>{if(!('speechSynthesis'in window)){status('このブラウザは音声読み上げに対応していません');return;}try{speechSynthesis.cancel();speechSynthesis.resume();const u=new SpeechSynthesisUtterance(String(t));u.lang='ja-JP';u.rate=.96;u.pitch=1.08;if(japaneseVoice)u.voice=japaneseVoice;u.onerror=e=>{console.warn('Speech synthesis error:',e);status('音声を再生できません。iPhoneの消音モード・音量・音声設定を確認してね。');};speechSynthesis.speak(u);}catch(e){console.error(e);status('音声の再生を開始できませんでした。');}};
 const pickVoiceLine=lines=>lines[Math.floor(Math.random()*lines.length)];
 // 助手席から自然に声をかけるような、短くやわらかい案内
 const voiceLines={
@@ -424,6 +428,7 @@ function distanceToRouteMeters(point,coordinates){
  }
  return min;
 }
+$('voiceTest').onclick=()=>{if(!('speechSynthesis'in window)){status('このブラウザは音声読み上げに対応していません');return;}loadJapaneseVoice();speechSynthesis.resume();say('こんにちは！チャッピーだよ。音声テスト中です。聞こえるかな？');status('チャッピーの音声を再生しています。');};
 $('start').onclick=()=>{
  if(!routeSteps.length){status('先にルート検索してください');return}
  if(!navigator.geolocation){status('GPSを利用できません');return}
@@ -472,7 +477,8 @@ $('start').onclick=()=>{
  $('navBanner').style.display='block';
  $('navMain').textContent='GPS位置を確認しています…';
  $('navSub').textContent='安全な場所で案内を開始してください';
- say(voiceLine('start'));
+ loadJapaneseVoice();speechSynthesis?.resume();
+  say(voiceLine('start'));
  status('GPS案内中です。現在地を確認しています。');
  $('stop').disabled=false;
  watchId=navigator.geolocation.watchPosition(p=>{
