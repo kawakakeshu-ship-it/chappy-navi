@@ -112,12 +112,16 @@ map.on('click',e=>{
 function beginMapPick(mode){
  mapPickMode=mode;
  pendingMapCoords=null;
+ // 位置指定中は地図を北向きに固定し、回転中のタップ座標ずれを防ぐ
+ if(typeof map.stopHeadingUp==='function')map.stopHeadingUp();
+ if(typeof map.setBearing==='function')map.setBearing(0);
+ lastHeadingPosition=null;
  $('pickConfirm').style.display='none';
  $('pickHelp').style.display='block';
  $('pickHelp').textContent='地図を拡大・移動して、'+(mode==='home'?'自宅':'目的地')+'の位置をタップしてください。ピンはドラッグで微調整できます。';
  status('地図上で'+(mode==='home'?'自宅':'目的地')+'の位置をタップしてください。');
  $('map').scrollIntoView({behavior:'smooth',block:'center'});
- setTimeout(()=>map.invalidateSize(),300);
+ setTimeout(()=>{map.invalidateSize();if(typeof map.setBearing==='function')map.setBearing(0);},350);
 }
 $('pickHome').onclick=()=>beginMapPick('home');
 $('pickDestination').onclick=()=>beginMapPick('destination');
